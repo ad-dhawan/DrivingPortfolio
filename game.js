@@ -95,6 +95,12 @@ async function loadAssets() {
   showLoading("Loading trees...");
   const tree4 = await loadModel("assets/models/trees/tree-4.glb");
   if (tree4) models.trees.push(tree4);
+
+  showLoading("Loading buildings...");
+  for (let i = 1; i <= 6; i++) {
+    const b = await loadModel(`assets/models/buildings/building-${i}.glb`);
+    if (b) models.buildings.push(b);
+  }
 }
 
 async function loadJSON(file) {
@@ -303,6 +309,9 @@ function initThreeJS() {
 
   // === PLACE CIRCULAR ROAD ===
   buildCircularTrack();
+
+  // === PLACE BUILDINGS ===
+  scatterBuildingsInside();
 
   // Car
   if (models.car) {
@@ -671,6 +680,38 @@ function scatterTrees(S) {
     if (nearJunction) continue;
 
     spawnTree(tx, tz);
+  }
+}
+
+function scatterBuildingsInside() {
+  if (models.buildings.length === 0 || !trackCurve) return;
+  
+  // Scatter buildings close to the road along both sides
+  const trackLength = trackCurve.getLength();
+  const buildStep = 350; // Spread between buildings
+  const buildCount = Math.floor(trackLength / buildStep);
+  const roadWidth = 140;
+
+  for (let i = 0; i < buildCount; i++) {
+    const t = i / buildCount;
+    const pt = trackCurve.getPointAt(t);
+    const tangent = trackCurve.getTangentAt(t);
+    tangent.y = 0; tangent.normalize();
+    const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+    
+    // Offset slightly behind the tree line
+    const offset = (roadWidth / 2) + 180 + Math.random() * 40; 
+    
+    const ptLeft = new THREE.Vector3().copy(pt).addScaledVector(side, offset);
+    const ptRight = new THREE.Vector3().copy(pt).addScaledVector(side, -offset);
+    
+    // Calculate rotation so they face towards the road
+    const rotLeft = Math.atan2(-side.x, -side.z);
+    const rotRight = Math.atan2(side.x, side.z);
+
+    // Randomly skip some locations to make it natural
+    if (Math.random() > 0.1) spawnBuilding(ptLeft.x, ptLeft.z, rotLeft);
+    if (Math.random() > 0.1) spawnBuilding(ptRight.x, ptRight.z, rotRight);
   }
 }
 
