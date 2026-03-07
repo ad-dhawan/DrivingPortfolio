@@ -1058,7 +1058,7 @@ function updateCar(dt) {
   carMesh.rotation.y = car.yaw + Math.PI * 2; // 90° model offset to see the back
 
   // Chase Cam
-  const chaseDist = 40;
+  const chaseDist = state.keys.shift ? 20 : 25;
   const chaseHeight = 15;
 
   const orbitYaw = car.yaw;
