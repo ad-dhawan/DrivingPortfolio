@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Photography",
+    "icon": "📷",
+    "description": "I shoot street scenes and landscapes, with a focus on natural light and storytelling frames."
+  },
+  {
+    "name": "Gaming",
+    "icon": "🎮",
+    "description": "I enjoy strategy and racing games, especially titles with deep systems and elegant mechanics."
+  },
+  {
+    "name": "Cycling",
+    "icon": "🚴",
+    "description": "Weekend long rides help me reset and often spark product ideas."
+  }
+]

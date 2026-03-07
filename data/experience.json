@@ -1,0 +1,16 @@
+[
+  {
+    "company": "Pixel Forge Labs",
+    "role": "Frontend Engineer",
+    "duration": "Jan 2024 – Present",
+    "description": "Built interactive dashboards and component libraries, improved load performance by 35%, and led UI architecture for two major client platforms.",
+    "logo": "assets/logos/pixel-forge.svg"
+  },
+  {
+    "company": "Nimbus Studio",
+    "role": "Web Developer",
+    "duration": "Jun 2022 – Dec 2023",
+    "description": "Delivered responsive marketing sites and web apps with high Lighthouse scores, and collaborated closely with design and product teams.",
+    "logo": "assets/logos/nimbus.svg"
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "categories": [
+    {
+      "category": "Frontend",
+      "items": ["HTML", "CSS", "JavaScript", "TypeScript", "Canvas", "Accessibility"]
+    },
+    {
+      "category": "Backend",
+      "items": ["Node.js", "Express", "REST APIs", "PostgreSQL"]
+    },
+    {
+      "category": "Tools",
+      "items": ["Git", "Figma", "Vite", "Jest", "Playwright"]
+    }
+  ]
+}

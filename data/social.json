@@ -1,0 +1,17 @@
+[
+  {
+    "platform": "GitHub",
+    "url": "https://github.com/example",
+    "icon": "assets/icons/github.svg"
+  },
+  {
+    "platform": "LinkedIn",
+    "url": "https://linkedin.com/in/example",
+    "icon": "assets/icons/linkedin.svg"
+  },
+  {
+    "platform": "Twitter",
+    "url": "https://twitter.com/example",
+    "icon": "assets/icons/twitter.svg"
+  }
+]

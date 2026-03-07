@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Terrain Tactics",
+    "description": "A tactical browser game with procedural maps and turn-based combat.",
+    "tech": ["JavaScript", "Canvas", "Web Audio API"],
+    "github": "https://github.com/example/terrain-tactics",
+    "live": "https://example.com/terrain-tactics",
+    "thumbnail": "assets/projects/terrain.svg"
+  },
+  {
+    "name": "PulseBoard",
+    "description": "A realtime operations dashboard with analytics widgets and custom charting.",
+    "tech": ["TypeScript", "D3", "WebSockets"],
+    "github": "https://github.com/example/pulseboard",
+    "live": "https://example.com/pulseboard",
+    "thumbnail": "assets/projects/pulse.svg"
+  },
+  {
+    "name": "Portfolio Racetrack",
+    "description": "A gameified portfolio concept where exploration unlocks personal story sections.",
+    "tech": ["HTML", "CSS", "JavaScript"],
+    "github": "https://github.com/example/portfolio-racetrack",
+    "live": "https://example.com/portfolio-racetrack",
+    "thumbnail": "assets/projects/racetrack.svg"
+  }
+]
