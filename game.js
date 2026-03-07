@@ -47,6 +47,7 @@ const state = {
   },
   billboards: [],
   interactables: [],
+  socialIconMeshes: [], // for bounce animation
   colliders: [],
   clock: new THREE.Clock()
 };
@@ -340,10 +341,202 @@ function createWelcomeBoard() {
   // No collider so the player can drive right under/through it on the road
 }
 
+// ─── Social Media Icon Row ──────────────────────────────────────────────────
+// Creates hanging + bouncing icon panels on the right side of the road,
+// placed just after the welcome board (t ≈ 0.03 on the track).
+async function createSocialIconsRow() {
+  if (!trackCurve) return;
+  const socialData = state.portfolioData.social;
+  if (!socialData || !Array.isArray(socialData) || socialData.length === 0) return;
+
+  // Place icons CLOSE to spawn so they're within the fog/view range.
+  // Welcome board is at t=0.015; icons go just beyond it on the right shoulder.
+  const tStart = 0.018;
+  const tStep  = 0.003; // tight spacing so all 3 cluster near the board
+
+  const roadHalf   = 70;  // half of roadWidth=140
+  const sideOffset = roadHalf + 55; // just off the right edge of the road
+  const poleHeight = 60;  // tall pole so icons visible from afar
+  const iconSize   = 28;  // larger icon panel
+
+  for (let idx = 0; idx < socialData.length; idx++) {
+    const item = socialData[idx];
+    const t       = tStart + idx * tStep;
+    const pt      = trackCurve.getPointAt(t);
+    const tangent = trackCurve.getTangentAt(t);
+    tangent.y = 0; tangent.normalize();
+
+    // side vector: cross(tangent, up) — positive = left, negative = right
+    const sideVec = new THREE.Vector3()
+      .crossVectors(tangent, new THREE.Vector3(0, 1, 0))
+      .normalize();
+
+    // Position on the RIGHT side of the road (negative sideVec)
+    const iconPos = new THREE.Vector3()
+      .copy(pt)
+      .addScaledVector(sideVec, -sideOffset);
+    iconPos.y = 0;
+
+    const iconGroup = new THREE.Group();
+    iconGroup.position.copy(iconPos);
+
+    // ── Orient to face approaching traffic ──────────────────────────────
+    // Build a rotation from the road tangent so the face looks toward the
+    // car driving past (face the -tangent direction = car coming from behind).
+    const angle = Math.atan2(tangent.x, tangent.z);
+    iconGroup.rotation.y = angle + Math.PI; // 180° so front faces oncoming car
+
+    // ── Tall vertical support pole (ground to top bar) ───────────────────
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
+    const poleGeo = new THREE.CylinderGeometry(1.2, 1.5, poleHeight, 8);
+    const pole    = new THREE.Mesh(poleGeo, poleMat);
+    pole.position.y = poleHeight / 2;
+    iconGroup.add(pole);
+
+    // ── Horizontal top rod ───────────────────────────────────────────────
+    const rodMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
+    const rodGeo = new THREE.CylinderGeometry(0.7, 0.7, 26, 8);
+    const rod    = new THREE.Mesh(rodGeo, rodMat);
+    rod.rotation.z = Math.PI / 2;
+    rod.position.y = poleHeight;
+    iconGroup.add(rod);
+
+    // ── Short chains hanging from rod to icon ────────────────────────────
+    const chainMat = new THREE.MeshLambertMaterial({ color: 0x888888 });
+    const chainGeo = new THREE.CylinderGeometry(0.35, 0.35, 10, 6);
+    [-10, 10].forEach(cx => {
+      const ch = new THREE.Mesh(chainGeo, chainMat);
+      ch.position.set(cx, poleHeight - 8, 0);
+      iconGroup.add(ch);
+    });
+
+    // ── Icon panel ───────────────────────────────────────────────────────
+    const panelGeo = new THREE.PlaneGeometry(iconSize, iconSize);
+    const texture  = await loadSVGTexture(item.icon, item.platform);
+    const panelMat = new THREE.MeshBasicMaterial({
+      map: texture, transparent: true, side: THREE.DoubleSide
+    });
+    const panel = new THREE.Mesh(panelGeo, panelMat);
+    panel.position.y = poleHeight - 18;
+    iconGroup.add(panel);
+
+    // ── Coloured backing circle for contrast ─────────────────────────────
+    const bgColors = { github: 0x1c1c1e, linkedin: 0x0077b5, twitter: 0x1da1f2 };
+    const bgColor  = bgColors[(item.platform || '').toLowerCase()] || 0x333333;
+    const backGeo  = new THREE.CircleGeometry(iconSize / 2 + 1.5, 32);
+    const backMat  = new THREE.MeshBasicMaterial({ color: bgColor, side: THREE.DoubleSide });
+    const back     = new THREE.Mesh(backGeo, backMat);
+    back.position.y = poleHeight - 18;
+    back.position.z = -0.5; // slightly behind panel
+    iconGroup.add(back);
+
+    // ── Platform label ────────────────────────────────────────────────────
+    const labelTex = createSocialLabelTexture(item.platform);
+    const labelGeo = new THREE.PlaneGeometry(40, 12);
+    const labelMat = new THREE.MeshBasicMaterial({
+      map: labelTex, transparent: true, side: THREE.DoubleSide, depthWrite: false
+    });
+    const label = new THREE.Mesh(labelGeo, labelMat);
+    label.position.y = poleHeight - 34;
+    iconGroup.add(label);
+
+    scene.add(iconGroup);
+
+    // Store for bounce + sway animation
+    state.socialIconMeshes.push({
+      group:    iconGroup,
+      baseY:    0,
+      baseRotY: iconGroup.rotation.y,
+      phase:    idx * (Math.PI * 2 / 3)
+    });
+
+    // Register interactable (proximity 'E' to open in new tab)
+    state.interactables.push({
+      url:  item.url,
+      name: `${item.platform} ↗`,
+      x:    iconPos.x,
+      z:    iconPos.z
+    });
+  }
+}
+
+// Renders an SVG file as a canvas texture with a colored background circle
+function loadSVGTexture(iconPath, platform) {
+  return new Promise((resolve) => {
+    const SIZE = 256;
+    const c   = document.createElement('canvas');
+    c.width = SIZE; c.height = SIZE;
+    const ctx = c.getContext('2d');
+
+    // Background colour per platform
+    const bgColors = {
+      github:   '#1c1c1e',
+      linkedin: '#0077b5',
+      twitter:  '#1da1f2',
+    };
+    const key = (platform || '').toLowerCase();
+    const bg  = bgColors[key] || '#333333';
+
+    // Draw coloured circle background
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(SIZE/2, SIZE/2, SIZE/2 - 4, 0, Math.PI*2);
+    ctx.fill();
+
+    // Draw the SVG on top
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const pad = SIZE * 0.2;
+      ctx.drawImage(img, pad, pad, SIZE - pad*2, SIZE - pad*2);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      resolve(tex);
+    };
+    img.onerror = () => {
+      // Fallback: just use the colored circle
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      resolve(tex);
+    };
+    img.src = iconPath;
+  });
+}
+
+function createSocialLabelTexture(platform) {
+  const c   = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  const r = 20;
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(c.width - r, 0);
+  ctx.arcTo(c.width, 0, c.width, r, r);
+  ctx.lineTo(c.width, c.height - r);
+  ctx.arcTo(c.width, c.height, c.width - r, c.height, r);
+  ctx.lineTo(r, c.height);
+  ctx.arcTo(0, c.height, 0, c.height - r, r);
+  ctx.lineTo(0, r);
+  ctx.arcTo(0, 0, r, 0, r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle   = '#ffffff';
+  ctx.font        = "bold 72px 'Space Grotesk', sans-serif";
+  ctx.textAlign   = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(platform, c.width / 2, c.height / 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function initThreeJS() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color("#8be3f5");
-  scene.fog = new THREE.Fog("#8be3f5", 300, 1200);
+  scene.fog = new THREE.Fog("#8be3f5", 400, 2000);
 
   camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1500);
 
@@ -372,6 +565,10 @@ function initThreeJS() {
 
   // === WELCOME BOARD ===
   createWelcomeBoard();
+
+  // === SOCIAL ICONS (placed after welcome board on right side of road) ===
+  // Loaded async because each icon fetches an SVG
+  createSocialIconsRow();
 
   // Buildings have been removed
 
@@ -892,7 +1089,7 @@ function checkInteractables() {
   }
   state.activeInteractable = nearest;
   if (nearest) {
-    proxyAlert.textContent = `[E] Open ${nearest.name} Link`;
+    proxyAlert.textContent = `Press 'E' to open ${nearest.name}`;
     proxyAlert.classList.remove("hidden");
   } else {
     proxyAlert.classList.add("hidden");
@@ -951,8 +1148,20 @@ function loop() {
   checkInteractables();
   updateSpeedHUD();
   updateMinimap();
+  animateSocialIcons();
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
+}
+
+function animateSocialIcons() {
+  const t = performance.now() / 1000;
+  for (const entry of state.socialIconMeshes) {
+    // Bounce: oscillate vertically with a staggered phase, gentle amplitude
+    const bounce = Math.sin(t * 1.8 + entry.phase) * 4;
+    entry.group.position.y = entry.baseY + bounce;
+    // Slight sway rotation
+    entry.group.rotation.z = Math.sin(t * 1.0 + entry.phase) * 0.04;
+  }
 }
 
 function startGame() {
