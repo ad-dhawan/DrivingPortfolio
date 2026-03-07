@@ -755,10 +755,6 @@ function checkInteractables() {
 function updateMinimap() {
   const w = minimap.width; const h = minimap.height; const pad = 12;
   minimapCtx.clearRect(0, 0, w, h);
-  minimapCtx.fillStyle = "#14324b";
-  minimapCtx.fillRect(0, 0, w, h);
-  minimapCtx.strokeStyle = "rgba(148,163,184,0.45)";
-  minimapCtx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
   const scale = (w - pad * 2) / WORLD_SIZE;
   const cx = w / 2; const cz = h / 2;
 

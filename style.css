@@ -188,9 +188,6 @@ kbd {
 #minimap {
   width: 100%;
   height: auto;
-  border-radius: 8px;
-  background: rgba(12, 20, 35, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.35);
 }
 
 .overlay-screen {
