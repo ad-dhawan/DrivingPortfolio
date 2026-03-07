@@ -785,14 +785,10 @@ function updateMinimap() {
   // Player
   const mx = cx + state.car.x * scale;
   const mz = cz + state.car.z * scale;
-  minimapCtx.save();
-  minimapCtx.translate(mx, mz);
-  minimapCtx.rotate(state.car.yaw);
   minimapCtx.fillStyle = "#ef4444";
   minimapCtx.beginPath();
-  minimapCtx.moveTo(0, 6); minimapCtx.lineTo(4, -6); minimapCtx.lineTo(-4, -6);
-  minimapCtx.closePath(); minimapCtx.fill();
-  minimapCtx.restore();
+  minimapCtx.arc(mx, mz, 4, 0, Math.PI * 2);
+  minimapCtx.fill();
 }
 
 function updateSpeedHUD() {
