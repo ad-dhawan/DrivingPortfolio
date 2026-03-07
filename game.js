@@ -294,8 +294,8 @@ function initThreeJS() {
   plane.rotation.x = -Math.PI / 2;
   scene.add(plane);
 
-  // === PLACE JUNCTIONS, ROADS, FOOTPATHS, BUILDINGS, SIGNBOARDS ===
-  buildCityGrid();
+  // === PLACE CIRCULAR ROAD ===
+  buildCircularTrack();
 
   // Car
   if (models.car) {
@@ -315,42 +315,133 @@ function initThreeJS() {
     scene.add(carGroup);
     carMesh = carGroup;
   }
+
+  if (trackCurve) {
+    const startPt = trackCurve.getPointAt(0);
+    const startTang = trackCurve.getTangentAt(0);
+    state.car.x = startPt.x;
+    state.car.z = startPt.z;
+    state.car.yaw = Math.atan2(startTang.x, startTang.z);
+    carMesh.position.set(state.car.x, 0, state.car.z);
+    carMesh.rotation.y = state.car.yaw + Math.PI;
+  }
 }
 
-function buildCityGrid() {
-  const S = JUNCTION_SPACING;
+let trackCurve;
+function buildCircularTrack() {
+  const trackRadius = 1600;
+  const trackPoints = [];
+  const numPoints = 16;
+  
+  for (let i = 0; i < numPoints; i++) {
+    const a = (i / numPoints) * Math.PI * 2;
+    // adding turns and curves using organic sine/cosine offsets
+    const r = trackRadius + Math.sin(a * 4) * 300 + Math.cos(a * 3) * 200;
+    trackPoints.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+  }
+  trackCurve = new THREE.CatmullRomCurve3(trackPoints, true, 'centripetal', 0.5);
 
-  // Place footpaths along connecting roads between junctions
-  // Horizontal connections (along X axis, same gz)
-  for (let gz = -1; gz <= 1; gz++) {
-    for (let gx = -1; gx < 1; gx++) {
-      const x1 = gx * S;
-      const x2 = (gx + 1) * S;
-      const z = gz * S;
-      // Place footpath segments between junctions
-      const segments = 3;
-      for (let seg = 1; seg <= segments; seg++) {
-        const t = seg / (segments + 1);
-        const fx = x1 + (x2 - x1) * t;
-        placeFootpath(fx, z, Math.PI / 2); // rotated 90° for horizontal roads
-      }
-    }
+  const roadWidth = 140; 
+  const segments = 800;
+  const curvePts = trackCurve.getSpacedPoints(segments);
+
+  const roadGeo = new THREE.BufferGeometry();
+  const vertices = [];
+  const uvs = [];
+  const indices = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const pt = curvePts[i % segments];
+    let tangent = i < segments ? trackCurve.getTangentAt(i / segments) : trackCurve.getTangentAt(1.0);
+    tangent.y = 0; tangent.normalize();
+    
+    // Calculate the rightward normal on the XZ plane
+    const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+    const leftPt = new THREE.Vector3().copy(pt).addScaledVector(side, roadWidth / 2);
+    const rightPt = new THREE.Vector3().copy(pt).addScaledVector(side, -roadWidth / 2);
+    
+    // Slight elevation to avoid z-fighting with the ground
+    vertices.push(leftPt.x, 0.5, leftPt.z);
+    vertices.push(rightPt.x, 0.5, rightPt.z);
+    
+    const v = (i / segments) * 150; 
+    uvs.push(0, v, 1, v);
   }
 
-  // Vertical connections (along Z axis, same gx)
-  for (let gx = -1; gx <= 1; gx++) {
-    for (let gz = -1; gz < 1; gz++) {
-      const z1 = gz * S;
-      const z2 = (gz + 1) * S;
-      const x = gx * S;
-      const segments = 3;
-      for (let seg = 1; seg <= segments; seg++) {
-        const t = seg / (segments + 1);
-        const fz = z1 + (z2 - z1) * t;
-        placeFootpath(x, fz, 0);
-      }
-    }
+  for (let i = 0; i < segments; i++) {
+    const n = i * 2;
+    indices.push(n, n + 2, n + 1);
+    indices.push(n + 1, n + 2, n + 3);
   }
+
+  roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  roadGeo.setIndex(indices);
+  roadGeo.computeVertexNormals();
+
+  const roadTex = createRoadTexture();
+  const roadMat = new THREE.MeshLambertMaterial({ map: roadTex });
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  scene.add(roadMesh);
+
+  // Place footpaths along the edges
+  const trackLength = trackCurve.getLength();
+  const fpStep = 80;
+  const fpCount = Math.floor(trackLength / fpStep);
+
+  for (let i = 0; i < fpCount; i++) {
+    const t = i / fpCount;
+    const pt = trackCurve.getPointAt(t);
+    const tangent = trackCurve.getTangentAt(t);
+    tangent.y = 0; tangent.normalize();
+    const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+    
+    placeFootpathAlongEdge(pt, tangent, side, 1, roadWidth);
+    placeFootpathAlongEdge(pt, tangent, side, -1, roadWidth);
+  }
+}
+
+function createRoadTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  
+  // Dark asphalt surface
+  ctx.fillStyle = '#18181b'; 
+  ctx.fillRect(0, 0, 512, 512);
+  
+  // Outer white lane borders
+  ctx.fillStyle = '#e5e5e5';
+  ctx.fillRect(15, 0, 15, 512);
+  ctx.fillRect(482, 0, 15, 512);
+  
+  // Broken center dividing line
+  ctx.fillRect(250, 0, 12, 180);
+  ctx.fillRect(250, 256, 12, 180);
+  
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function placeFootpathAlongEdge(pt, tangent, side, sideMult, roadWidth) {
+  if (!models.footpath) return;
+  const fp = models.footpath.clone();
+  
+  // Shift out to the precise border edge
+  const offset = (roadWidth / 2) + 14; 
+  fp.position.copy(pt).addScaledVector(side, offset * sideMult);
+  
+  // Align to track segment tangent
+  fp.rotation.y = Math.atan2(tangent.x, tangent.z);
+  
+  fp.scale.set(4, 4, 4);
+  scene.add(fp);
+  
+  // Provide physical collision volume to the path piece
+  state.colliders.push({ x: fp.position.x, z: fp.position.z, radius: 24 });
 }
 
 function placeBuildingsBetweenJunctions(S) {
@@ -671,30 +762,20 @@ function updateMinimap() {
   const scale = (w - pad * 2) / WORLD_SIZE;
   const cx = w / 2; const cz = h / 2;
 
-  // Draw road grid lines
-  minimapCtx.strokeStyle = "rgba(150,150,150,0.4)";
-  minimapCtx.lineWidth = 1;
-  for (let g = -1; g <= 1; g++) {
-    const mz = cz + g * JUNCTION_SPACING * scale;
+  // Draw track
+  if (typeof trackCurve !== 'undefined' && trackCurve) {
+    minimapCtx.strokeStyle = "rgba(150,150,150,0.8)";
+    minimapCtx.lineWidth = 4;
     minimapCtx.beginPath();
-    minimapCtx.moveTo(pad, mz);
-    minimapCtx.lineTo(w - pad, mz);
+    const mapPts = trackCurve.getSpacedPoints(100);
+    mapPts.forEach((pt, i) => {
+      const px = cx + pt.x * scale;
+      const pz = cz + pt.z * scale;
+      if (i === 0) minimapCtx.moveTo(px, pz);
+      else minimapCtx.lineTo(px, pz);
+    });
+    minimapCtx.closePath();
     minimapCtx.stroke();
-    const mx = cx + g * JUNCTION_SPACING * scale;
-    minimapCtx.beginPath();
-    minimapCtx.moveTo(mx, pad);
-    minimapCtx.lineTo(mx, h - pad);
-    minimapCtx.stroke();
-  }
-
-  // Draw junctions
-  for (const junc of junctionGrid) {
-    const jx = cx + junc.gx * JUNCTION_SPACING * scale;
-    const jz = cz + junc.gz * JUNCTION_SPACING * scale;
-    minimapCtx.fillStyle = junc.section ? "#22d3ee" : "#fcd34d";
-    minimapCtx.beginPath();
-    minimapCtx.arc(jx, jz, 3, 0, Math.PI * 2);
-    minimapCtx.fill();
   }
 
   // Draw billboards
