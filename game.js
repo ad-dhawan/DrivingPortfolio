@@ -47,8 +47,6 @@ const state = {
   billboards: [],
   interactables: [],
   colliders: [],
-  mouseLookX: 0,
-  mouseLookY: 0,
   clock: new THREE.Clock()
 };
 
@@ -624,21 +622,21 @@ function updateCar(dt) {
   carMesh.position.set(car.x, 0, car.z);
   carMesh.rotation.y = car.yaw + Math.PI; // 180° model offset here originally
 
-  // Chase Cam with mouse look
+  // Chase Cam
   const chaseDist = 40;
   const chaseHeight = 15;
 
-  const orbitYaw = car.yaw + state.mouseLookX * 0.01;
+  const orbitYaw = car.yaw;
   const camX = car.x - Math.sin(orbitYaw) * chaseDist;
   const camZ = car.z - Math.cos(orbitYaw) * chaseDist;
-  const camY = carMesh.position.y + chaseHeight + state.mouseLookY * 0.3;
+  const camY = carMesh.position.y + chaseHeight;
 
   camera.position.x += (camX - camera.position.x) * 5 * dt;
   camera.position.z += (camZ - camera.position.z) * 5 * dt;
   camera.position.y += (camY - camera.position.y) * 5 * dt;
 
-  const lookX = carMesh.position.x + state.mouseLookX * 0.8;
-  const lookY = carMesh.position.y + 4 + state.mouseLookY * 0.4;
+  const lookX = carMesh.position.x;
+  const lookY = carMesh.position.y + 4;
   camera.lookAt(lookX, lookY, carMesh.position.z);
 }
 
@@ -739,7 +737,6 @@ function loop() {
 function startGame() {
   splashScreen.classList.add("hidden");
   canvas.style.cursor = "none";
-  canvas.requestPointerLock();
   state.running = true;
   state.clock.start();
   requestAnimationFrame(loop);
@@ -771,17 +768,8 @@ window.addEventListener("resize", () => {
   }
 });
 
-document.addEventListener("mousemove", (e) => {
-  if (!state.running) return;
-  state.mouseLookX += e.movementX * 0.3;
-  state.mouseLookY -= e.movementY * 0.3;
-  state.mouseLookY = Math.max(-60, Math.min(60, state.mouseLookY));
-});
-
 canvas.addEventListener("click", () => {
-  if (state.running) {
-    canvas.requestPointerLock();
-  } else if (state.loaded) {
+  if (!state.running && state.loaded) {
     startGame();
   }
 });
@@ -790,38 +778,23 @@ window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
   if (!state.running && state.loaded) { startGame(); return; }
   if ((key === "e" || key === "enter") && state.activeInteractable) {
-    document.exitPointerLock();
     window.open(state.activeInteractable.url, "_blank");
     return;
   }
-  if (["w", "a", "s", "d"].includes(key)) state.keys[key] = true;
+  if (["w", "a", "s", "d"].includes(key)) {
+    state.keys[key] = true;
+    const btn = document.getElementById(`key-${key}`);
+    if (btn) btn.classList.add("active");
+  }
 });
 
 window.addEventListener("keyup", (e) => {
   const key = e.key.toLowerCase();
-  if (["w", "a", "s", "d"].includes(key)) state.keys[key] = false;
+  if (["w", "a", "s", "d"].includes(key)) {
+    state.keys[key] = false;
+    const btn = document.getElementById(`key-${key}`);
+    if (btn) btn.classList.remove("active");
+  }
 });
 
-function setupFullscreenToggle() {
-  const btn = document.getElementById("fullscreen-btn");
-  if (!btn) return;
-  btn.addEventListener("click", () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => { });
-    } else {
-      document.exitFullscreen().catch(() => { });
-    }
-  });
-  document.addEventListener("fullscreenchange", () => {
-    if (document.fullscreenElement) {
-      btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 4 20 10 20"/><polyline points="20 10 20 4 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
-      btn.title = "Exit fullscreen";
-    } else {
-      btn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`;
-      btn.title = "Fullscreen";
-    }
-  });
-}
-
-setupFullscreenToggle();
 init();

@@ -36,10 +36,17 @@
       Press <kbd>E</kbd> or <kbd>Enter</kbd> to explore
     </div>
 
-    <div class="hud-bottom-left panel controls-hint">
-      <p class="hint-label">DRIVE</p>
-      <pre>W
-A S D</pre>
+    <div class="hud-bottom-left controls-hint">
+      <div class="wasd-container">
+        <div class="w-row">
+          <div class="key-btn" id="key-w">W</div>
+        </div>
+        <div class="asd-row">
+          <div class="key-btn" id="key-a">A</div>
+          <div class="key-btn" id="key-s">S</div>
+          <div class="key-btn" id="key-d">D</div>
+        </div>
+      </div>
     </div>
 
     <div class="hud-bottom-right panel minimap-wrap">
@@ -47,15 +54,7 @@ A S D</pre>
       <canvas id="minimap" width="180" height="180" aria-label="Minimap"></canvas>
     </div>
 
-    <button id="fullscreen-btn" class="fullscreen-btn" title="Fullscreen">
-      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="15 3 21 3 21 9" />
-        <polyline points="9 21 3 21 3 15" />
-        <line x1="21" y1="3" x2="14" y2="10" />
-        <line x1="3" y1="21" x2="10" y2="14" />
-      </svg>
-    </button>
+
   </div>
 
   <div id="loading-screen" class="overlay-screen">
