@@ -80,8 +80,8 @@ body {
 }
 
 .hud-bottom-right {
-  right: 16px;
-  bottom: 16px;
+  right: -80px;
+  bottom: -80px;
 }
 
 #player-title {

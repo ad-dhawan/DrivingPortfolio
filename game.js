@@ -8,9 +8,9 @@ const splashScreen = document.getElementById("splash-screen");
 const splashName = document.getElementById("splash-name");
 const splashTagline = document.getElementById("splash-tagline");
 
-const playerTitle = document.getElementById("player-title");
-const playerTagline = document.getElementById("player-tagline");
-const speedFill = document.getElementById("speed-fill");
+const playerTitle = document.getElementById("player-title") || null;
+const playerTagline = document.getElementById("player-tagline") || null;
+const speedFill = document.getElementById("speed-fill") || null;
 
 const WORLD_SIZE = 36000;
 const HALF_WORLD = WORLD_SIZE / 2;
@@ -226,15 +226,6 @@ function createSignTexture(text) {
   const texture = new THREE.CanvasTexture(c);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
-}
-
-function configureHUDFromProfile() {
-  const profile = state.portfolioData.profile;
-  if (!profile) return;
-  playerTitle.textContent = `Portfolio of ${profile.name}`;
-  playerTagline.textContent = profile.title;
-  splashName.textContent = profile.name;
-  splashTagline.textContent = profile.tagline;
 }
 
 function spawnTree(x, z, withCollider = true) {
@@ -948,6 +939,7 @@ function updateMinimap() {
 }
 
 function updateSpeedHUD() {
+  if (!speedFill) return;
   const normalized = Math.min(Math.abs(state.car.velocity) / state.car.maxForward, 1);
   speedFill.style.width = `${normalized * 100}%`;
 }
@@ -976,7 +968,6 @@ async function init() {
     await loadAssets();
     showLoading("Loading portfolio logic...");
     await loadPortfolioData();
-    configureHUDFromProfile();
     initThreeJS();
     renderer.render(scene, camera);
     updateMinimap();

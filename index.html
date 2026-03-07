@@ -21,16 +21,6 @@
   <canvas id="game-canvas" aria-label="Driving simulator world"></canvas>
 
   <div id="hud" class="hud">
-    <div class="hud-top-left panel">
-      <p id="player-title">Portfolio of Driver</p>
-      <p id="player-tagline">Exploration Mode</p>
-      <div class="speed-row">
-        <span>Speed</span>
-        <div class="speed-meter">
-          <div id="speed-fill"></div>
-        </div>
-      </div>
-    </div>
 
     <div id="proximity-alert" class="hud-top-right panel hidden">
       Press <kbd>E</kbd> or <kbd>Enter</kbd> to explore
@@ -50,10 +40,8 @@
     </div>
 
     <div class="hud-bottom-right minimap-wrap">
-      <canvas id="minimap" width="180" height="180" aria-label="Minimap"></canvas>
+      <canvas id="minimap" width="350" height="350" aria-label="Minimap"></canvas>
     </div>
-
-
   </div>
 
   <div id="loading-screen" class="overlay-screen">
