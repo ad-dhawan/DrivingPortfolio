@@ -323,7 +323,7 @@ function initThreeJS() {
     state.car.z = startPt.z;
     state.car.yaw = Math.atan2(startTang.x, startTang.z);
     carMesh.position.set(state.car.x, 0, state.car.z);
-    carMesh.rotation.y = state.car.yaw + Math.PI;
+    carMesh.rotation.y = state.car.yaw + Math.PI / 2;
   }
 }
 
@@ -711,7 +711,7 @@ function updateCar(dt) {
   }
 
   carMesh.position.set(car.x, 0, car.z);
-  carMesh.rotation.y = car.yaw + Math.PI; // 180° model offset here originally
+  carMesh.rotation.y = car.yaw + Math.PI / -2; // 90° model offset to see the back
 
   // Chase Cam
   const chaseDist = 40;
