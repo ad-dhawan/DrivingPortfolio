@@ -65,10 +65,10 @@ const sectionConfig = {
 
 function getPlatformBgColor(platform) {
   const bgMap = {
-    github: '#1c1c1e',
-    linkedin: '#0077b5',
-    medium: '#000000',
-    instagram: '#c13584'
+    github: '#ffffff',
+    linkedin: '#ffffff',
+    medium: '#ffffff',
+    instagram: '#ffffff'
   };
   return bgMap[(platform || '').toLowerCase()] || '#2a2a2a';
 }
@@ -445,6 +445,25 @@ async function createSocialIconsRow() {
     panelBack.position.y = -22;
     panelBack.rotation.y = Math.PI;
     hangingGroup.add(panelBack);
+
+    // Second icon on the opposite side of the pole.
+    const hangingGroupBack = new THREE.Group();
+    hangingGroupBack.position.set(0, poleHeight, -12);
+    iconGroup.add(hangingGroupBack);
+
+    const chBack = new THREE.Mesh(chainGeo, chainMat);
+    chBack.position.set(0, -5, 0);
+    hangingGroupBack.add(chBack);
+
+    // Front of this icon faces the opposite direction.
+    const panel2 = new THREE.Mesh(panelGeo, panelMat);
+    panel2.position.y = -22;
+    panel2.rotation.y = Math.PI;
+    hangingGroupBack.add(panel2);
+
+    const panel2Back = new THREE.Mesh(panelBackGeo, panelBackMat);
+    panel2Back.position.y = -22;
+    hangingGroupBack.add(panel2Back);
 
     scene.add(iconGroup);
 
