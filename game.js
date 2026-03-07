@@ -12,7 +12,7 @@ const playerTitle = document.getElementById("player-title");
 const playerTagline = document.getElementById("player-tagline");
 const speedFill = document.getElementById("speed-fill");
 
-const WORLD_SIZE = 5600;
+const WORLD_SIZE = 36000;
 const HALF_WORLD = WORLD_SIZE / 2;
 const JUNCTION_SPACING = 600;
 
@@ -247,7 +247,7 @@ function spawnTree(x, z, withCollider = true) {
   t.position.set(x, 0, z);
   t.rotation.y = Math.random() * Math.PI * 2;
   scene.add(t);
-  
+
   if (withCollider) {
     state.colliders.push({ x, z, radius: 4 * s });
   }
@@ -284,21 +284,21 @@ function placeFootpath(x, z, rotY) {
 
 function createWelcomeBoard() {
   if (!trackCurve) return;
-  
+
   // spawn a little far: tBoard was 0.006, change to 0.015
-  const tBoard = 0.015; 
+  const tBoard = 0.015;
   const ptBoard = trackCurve.getPointAt(tBoard);
   const tangent = trackCurve.getTangentAt(tBoard);
   tangent.y = 0; tangent.normalize();
-  
+
   const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
   const roadWidth = 140;
   // center of the road
   const boardPos = new THREE.Vector3().copy(ptBoard);
-  
+
   const boardGroup = new THREE.Group();
   boardGroup.position.copy(boardPos);
-  
+
   // Face towards the camera (which generally faces along the track at spawn)
   // To point it strongly towards the player looking down the track:
   const spawnPt = trackCurve.getPointAt(0);
@@ -307,9 +307,9 @@ function createWelcomeBoard() {
   const c = document.createElement("canvas");
   c.width = 1024; c.height = 512;
   const ctx = c.getContext("2d");
-  
+
   ctx.clearRect(0, 0, c.width, c.height);
-  
+
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 90px 'Space Grotesk', sans-serif";
   ctx.textAlign = "center";
@@ -329,17 +329,22 @@ function createWelcomeBoard() {
   const textWidth = 150;
   const textHeight = textWidth * 0.5; // 2:1 ratio for 1024x512
   const bGeo = new THREE.PlaneGeometry(textWidth, textHeight);
-  
-  // DoubleSide means it maps to both front and back
-  // Since PlaneGeometry shares the same UVs on back side, it will be naturally inverted/flipped, 
-  // exactly like a translucent hologram or floating letters!
-  const bMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide });
-  
-  const textMesh = new THREE.Mesh(bGeo, bMat);
-  textMesh.position.y = 45; // Height of the floating text
-  
-  boardGroup.add(textMesh);
-  
+
+  // Create front face
+  const bMatFront = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.FrontSide });
+  const textMeshFront = new THREE.Mesh(bGeo, bMatFront);
+  textMeshFront.position.y = 45; // Height of the floating text
+
+  // Create back face (same texture but rotated to face the other way)
+  // Since it's rotated 180 degrees around Y, the text won't be mirrored!
+  const bMatBack = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.FrontSide });
+  const textMeshBack = new THREE.Mesh(bGeo, bMatBack);
+  textMeshBack.position.y = 45;
+  textMeshBack.rotation.y = Math.PI;
+
+  boardGroup.add(textMeshFront);
+  boardGroup.add(textMeshBack);
+
   scene.add(boardGroup);
   // No collider so the player can drive right under/through it on the road
 }
@@ -377,8 +382,8 @@ function initThreeJS() {
   // === WELCOME BOARD ===
   createWelcomeBoard();
 
-  // === PLACE BUILDINGS ===
-  scatterBuildingsInside();
+  // Buildings have been removed
+
 
   // Car
   if (models.car) {
@@ -412,19 +417,64 @@ function initThreeJS() {
 
 let trackCurve;
 function buildCircularTrack() {
-  const trackRadius = 1600;
-  const trackPoints = [];
-  const numPoints = 16;
-  
-  for (let i = 0; i < numPoints; i++) {
-    const a = (i / numPoints) * Math.PI * 2;
-    // adding turns and curves using organic sine/cosine offsets
-    const r = trackRadius + Math.sin(a * 4) * 300 + Math.cos(a * 3) * 200;
-    trackPoints.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
-  }
+  const scale = 4.0;
+  const trackPoints = [
+    // Main Straight
+    new THREE.Vector3(700 * scale, 0, -1000 * scale),
+    new THREE.Vector3(600 * scale, 0, -200 * scale), // Start/Finish line area
+    new THREE.Vector3(450 * scale, 0, 800 * scale),
+    new THREE.Vector3(300 * scale, 0, 1400 * scale), // Braking for T1
+
+    // Turn 1
+    new THREE.Vector3(200 * scale, 0, 1700 * scale), // Entry
+    new THREE.Vector3(0, 0, 1600 * scale),   // Apex (Right Hairpin)
+    new THREE.Vector3(100 * scale, 0, 1300 * scale), // Exit heading North
+
+    // Turns 2 & 3
+    new THREE.Vector3(300 * scale, 0, 900 * scale),  // T2 Right Bend
+    new THREE.Vector3(400 * scale, 0, 750 * scale),  // T2-T3 Transition
+    new THREE.Vector3(200 * scale, 0, 600 * scale),  // T3 Left Bend apex
+
+    // Turns 4, 5, 6 (Esses)
+    new THREE.Vector3(-100 * scale, 0, 700 * scale), // Short straight West
+    new THREE.Vector3(-300 * scale, 0, 850 * scale), // T4 Left
+    new THREE.Vector3(-600 * scale, 0, 650 * scale), // T5 Right
+    new THREE.Vector3(-900 * scale, 0, 850 * scale), // T6 Left
+
+    // Approaching T7
+    new THREE.Vector3(-1200 * scale, 0, 600 * scale),
+
+    // Turns 7, 8, 9 (Huge Right Parabolica)
+    new THREE.Vector3(-1700 * scale, 0, 300 * scale), // T7 Entry
+    new THREE.Vector3(-1500 * scale, 0, -500 * scale),// T8 Top of loop
+    new THREE.Vector3(-900 * scale, 0, -400 * scale), // T9 Coming back South-East
+
+    // Turn 10
+    new THREE.Vector3(-700 * scale, 0, 100 * scale),  // Dip SE towards T10
+    new THREE.Vector3(-1100 * scale, 0, 450 * scale), // T10 Left Hairpin (Loops back NE)
+
+    // Approach T11
+    new THREE.Vector3(-600 * scale, 0, 250 * scale),  // Exit T10 going NE
+    new THREE.Vector3(-200 * scale, 0, -50 * scale),  // Straight before T11
+
+    // Turns 11 & 12 (Right-Left complex)
+    new THREE.Vector3(-50 * scale, 0, 200 * scale),   // T11 Right
+    new THREE.Vector3(150 * scale, 0, 300 * scale),   // T11-T12 Transition
+    new THREE.Vector3(300 * scale, 0, 50 * scale),    // T12 Left (Hairpin back North)
+
+    // Long straight to T13
+    new THREE.Vector3(100 * scale, 0, -400 * scale),
+    new THREE.Vector3(150 * scale, 0, -1000 * scale),
+
+    // Turns 13 & 14 (Final Loop)
+    new THREE.Vector3(200 * scale, 0, -1600 * scale), // T13 turn-in
+    new THREE.Vector3(500 * scale, 0, -1700 * scale), // Loop top
+    new THREE.Vector3(750 * scale, 0, -1400 * scale)  // T14 joining main straight
+  ];
+
   trackCurve = new THREE.CatmullRomCurve3(trackPoints, true, 'centripetal', 0.5);
 
-  const roadWidth = 140; 
+  const roadWidth = 140;
   const segments = 800;
   const curvePts = trackCurve.getSpacedPoints(segments);
 
@@ -437,17 +487,17 @@ function buildCircularTrack() {
     const pt = curvePts[i % segments];
     let tangent = i < segments ? trackCurve.getTangentAt(i / segments) : trackCurve.getTangentAt(1.0);
     tangent.y = 0; tangent.normalize();
-    
+
     // Calculate the rightward normal on the XZ plane
     const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
     const leftPt = new THREE.Vector3().copy(pt).addScaledVector(side, roadWidth / 2);
     const rightPt = new THREE.Vector3().copy(pt).addScaledVector(side, -roadWidth / 2);
-    
+
     // Slight elevation to avoid z-fighting with the ground
     vertices.push(leftPt.x, 0.5, leftPt.z);
     vertices.push(rightPt.x, 0.5, rightPt.z);
-    
-    const v = (i / segments) * 150; 
+
+    const v = (i / segments) * 150;
     uvs.push(0, v, 1, v);
   }
 
@@ -469,7 +519,7 @@ function buildCircularTrack() {
 
   // Place footpaths along the edges
   const trackLength = trackCurve.getLength();
-  const fpStep = 80;
+  const fpStep = 160;
   const fpCount = Math.floor(trackLength / fpStep);
 
   for (let i = 0; i < fpCount; i++) {
@@ -478,31 +528,9 @@ function buildCircularTrack() {
     const tangent = trackCurve.getTangentAt(t);
     tangent.y = 0; tangent.normalize();
     const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
-    
+
     placeFootpathAlongEdge(pt, tangent, side, 1, roadWidth);
     placeFootpathAlongEdge(pt, tangent, side, -1, roadWidth);
-  }
-
-  // Place trees along the edges at small gaps
-  const treeStep = 180; // Larger optimized gaps to prevent WebGL crashing
-  const treeCount = Math.floor(trackLength / treeStep);
-
-  for (let i = 0; i < treeCount; i++) {
-    const t = i / treeCount;
-    const pt = trackCurve.getPointAt(t);
-    const tangent = trackCurve.getTangentAt(t);
-    tangent.y = 0; tangent.normalize();
-    const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
-    
-    // Offset behind the footpaths (roadWidth / 2 + 14 is footpath)
-    const offset = (roadWidth / 2) + 40 + Math.random() * 20;
-    
-    const ptLeft = new THREE.Vector3().copy(pt).addScaledVector(side, offset);
-    const ptRight = new THREE.Vector3().copy(pt).addScaledVector(side, -offset);
-    
-    // Add some random variation, bypass adding collision bodies to side trees (footpaths block cars anyway)
-    spawnTree(ptLeft.x + (Math.random() - 0.5) * 10, ptLeft.z + (Math.random() - 0.5) * 10, false);
-    spawnTree(ptRight.x + (Math.random() - 0.5) * 10, ptRight.z + (Math.random() - 0.5) * 10, false);
   }
 }
 
@@ -510,28 +538,28 @@ function createGrassTexture() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  
+
   // Base dark grass
-  ctx.fillStyle = '#3a873e'; 
+  ctx.fillStyle = '#3a873e';
   ctx.fillRect(0, 0, 512, 512);
-  
+
   // Draw some procedural grass blades / noise
   for (let i = 0; i < 4000; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
-    
+
     // Vary between light green, yellow-green, and darker forest green
     const colorType = Math.random();
     if (colorType > 0.8) ctx.fillStyle = '#56a75a'; // lighter
     else if (colorType > 0.5) ctx.fillStyle = '#459649'; // medium-light
     else ctx.fillStyle = '#2c7330'; // darker shadow
-    
+
     // Tiny grass spots
     const w = 2 + Math.random() * 4;
     const h = 4 + Math.random() * 8;
     ctx.fillRect(x, y, w, h);
   }
-  
+
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -546,20 +574,20 @@ function createRoadTexture() {
   const c = document.createElement('canvas');
   c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  
+
   // Dark asphalt surface
-  ctx.fillStyle = '#18181b'; 
+  ctx.fillStyle = '#18181b';
   ctx.fillRect(0, 0, 512, 512);
-  
+
   // Outer white lane borders
   ctx.fillStyle = '#e5e5e5';
   ctx.fillRect(15, 0, 15, 512);
   ctx.fillRect(482, 0, 15, 512);
-  
+
   // Broken center dividing line
   ctx.fillRect(250, 0, 12, 180);
   ctx.fillRect(250, 256, 12, 180);
-  
+
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -570,17 +598,17 @@ function createRoadTexture() {
 function placeFootpathAlongEdge(pt, tangent, side, sideMult, roadWidth) {
   if (!models.footpath) return;
   const fp = models.footpath.clone();
-  
+
   // Shift out to the precise border edge
-  const offset = (roadWidth / 2) + 14; 
+  const offset = (roadWidth / 2) + 14;
   fp.position.copy(pt).addScaledVector(side, offset * sideMult);
-  
+
   // Align to track segment tangent
   fp.rotation.y = Math.atan2(tangent.x, tangent.z);
-  
-  fp.scale.set(4, 4, 4);
+
+  fp.scale.set(8, 4, 8); // Scaled appropriately for fpStep = 160
   scene.add(fp);
-  
+
   // Provide physical collision volume to the path piece
   state.colliders.push({ x: fp.position.x, z: fp.position.z, radius: 24 });
 }
@@ -753,69 +781,12 @@ function spawnBillboardsAtJunction(section, cx, cz) {
   }
 }
 
-function scatterTrees(S) {
-  // Place trees in the "blocks" between roads (not on road corridors)
-  // Road corridors run along x = n*S and z = n*S with ~80 unit width
-  const roadHalf = 60; // stay clear of roads
-
-  for (let i = 0; i < 50; i++) {
-    const tx = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
-    const tz = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
-
-    // Check if too close to any road line
-    let onRoad = false;
-    for (let g = -1; g <= 1; g++) {
-      const roadLine = g * S;
-      if (Math.abs(tx - roadLine) < roadHalf) { onRoad = true; break; }
-      if (Math.abs(tz - roadLine) < roadHalf) { onRoad = true; break; }
-    }
-    if (onRoad) continue;
-
-    // Check not too close to any junction
-    let nearJunction = false;
-    for (const junc of junctionGrid) {
-      const jx = junc.gx * S;
-      const jz = junc.gz * S;
-      const dx = tx - jx;
-      const dz = tz - jz;
-      if (Math.sqrt(dx * dx + dz * dz) < 200) { nearJunction = true; break; }
-    }
-    if (nearJunction) continue;
-
-    spawnTree(tx, tz);
-  }
+function scatterTrees() {
+  // Removing tree scattering to improve performance and per user request
 }
 
 function scatterBuildingsInside() {
-  if (models.buildings.length === 0 || !trackCurve) return;
-  
-  // Scatter buildings close to the road along both sides
-  const trackLength = trackCurve.getLength();
-  const buildStep = 350; // Spread between buildings
-  const buildCount = Math.floor(trackLength / buildStep);
-  const roadWidth = 140;
-
-  for (let i = 0; i < buildCount; i++) {
-    const t = i / buildCount;
-    const pt = trackCurve.getPointAt(t);
-    const tangent = trackCurve.getTangentAt(t);
-    tangent.y = 0; tangent.normalize();
-    const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
-    
-    // Offset slightly behind the tree line
-    const offset = (roadWidth / 2) + 180 + Math.random() * 40; 
-    
-    const ptLeft = new THREE.Vector3().copy(pt).addScaledVector(side, offset);
-    const ptRight = new THREE.Vector3().copy(pt).addScaledVector(side, -offset);
-    
-    // Calculate rotation so they face towards the road
-    const rotLeft = Math.atan2(-side.x, -side.z);
-    const rotRight = Math.atan2(side.x, side.z);
-
-    // Randomly skip some locations to make it natural
-    if (Math.random() > 0.1) spawnBuilding(ptLeft.x, ptLeft.z, rotLeft);
-    if (Math.random() > 0.1) spawnBuilding(ptRight.x, ptRight.z, rotRight);
-  }
+  // Removing buildings scattering to improve performance and per user request
 }
 
 function createStreetSign(x, z, text) {
@@ -840,13 +811,13 @@ function updateCar(dt) {
 
   const boostMult = state.keys.shift ? 1.2 : 1.0;
   const currentMaxForward = car.maxForward * boostMult;
-  const currentAcceleration = state.keys.shift ? car.acceleration * 2 : car.acceleration;
+  const currentAcceleration = state.keys.shift ? car.acceleration * 3.5 : car.acceleration;
 
   if (state.keys.w) car.velocity += currentAcceleration * dt;
   if (state.keys.s) car.velocity -= car.brake * dt;
 
   car.velocity *= Math.pow(car.friction, dt * 60);
-  
+
   if (car.velocity > currentMaxForward) {
     car.velocity = Math.max(currentMaxForward, car.velocity - 60 * dt);
   }
@@ -859,7 +830,7 @@ function updateCar(dt) {
     if (state.keys.a) targetTurn += car.turnSpeed * rf;
     if (state.keys.d) targetTurn -= car.turnSpeed * rf;
   }
-  
+
   car.currentTurnSpeed += (targetTurn - car.currentTurnSpeed) * 5 * dt;
   car.yaw += car.currentTurnSpeed * dt;
 

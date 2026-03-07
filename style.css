@@ -174,22 +174,6 @@ kbd {
   color: #ecfeff;
 }
 
-.minimap-wrap {
-  width: 210px;
-}
-
-.minimap-title {
-  margin: 0 0 8px;
-  font-family: 'Press Start 2P', monospace;
-  font-size: 10px;
-  color: var(--warning);
-}
-
-#minimap {
-  width: 100%;
-  height: auto;
-}
-
 .overlay-screen {
   position: fixed;
   inset: 0;
@@ -402,10 +386,6 @@ kbd {
 @media (max-width: 860px) {
   .hud-top-left {
     min-width: 190px;
-  }
-
-  .minimap-wrap {
-    width: 170px;
   }
 
   .hud-top-right {
