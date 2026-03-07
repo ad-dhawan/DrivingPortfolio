@@ -31,6 +31,10 @@ const state = {
   running: false,
   loaded: false,
   keys: {},
+  input: {
+    movementCounts: { w: 0, a: 0, s: 0, d: 0 },
+    movementBySource: {}
+  },
   portfolioData: {},
   car: {
     x: 0,
@@ -50,6 +54,24 @@ const state = {
   socialIconMeshes: [], // for hanging sway animation
   colliders: [],
   clock: new THREE.Clock()
+};
+
+const MOVEMENT_KEY_MAP = {
+  w: "w",
+  a: "a",
+  s: "s",
+  d: "d",
+  arrowup: "w",
+  arrowleft: "a",
+  arrowdown: "s",
+  arrowright: "d"
+};
+
+const MOVEMENT_BUTTON_IDS = {
+  w: ["key-w", "key-arrow-up"],
+  a: ["key-a", "key-arrow-left"],
+  s: ["key-s", "key-arrow-down"],
+  d: ["key-d", "key-arrow-right"]
 };
 
 const sectionConfig = {
@@ -1203,6 +1225,58 @@ function animateSocialIcons() {
   }
 }
 
+function syncMovementButtons(canonicalKey) {
+  const ids = MOVEMENT_BUTTON_IDS[canonicalKey] || [];
+  const isActive = Boolean(state.keys[canonicalKey]);
+  for (const id of ids) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    btn.classList.toggle("active", isActive);
+  }
+}
+
+function setMovementSource(sourceId, canonicalKey, isDown) {
+  const activeSource = state.input.movementBySource[sourceId];
+  if (isDown) {
+    if (activeSource) return;
+    state.input.movementBySource[sourceId] = canonicalKey;
+    state.input.movementCounts[canonicalKey] += 1;
+  } else {
+    if (!activeSource) return;
+    delete state.input.movementBySource[sourceId];
+    state.input.movementCounts[activeSource] = Math.max(
+      0,
+      state.input.movementCounts[activeSource] - 1
+    );
+  }
+
+  state.keys[canonicalKey] = state.input.movementCounts[canonicalKey] > 0;
+  syncMovementButtons(canonicalKey);
+}
+
+function bindMovementButtons() {
+  const buttons = document.querySelectorAll("[data-move-key]");
+  buttons.forEach((btn) => {
+    const canonicalKey = btn.dataset.moveKey;
+    if (!canonicalKey || !MOVEMENT_BUTTON_IDS[canonicalKey]) return;
+
+    const sourcePrefix = `btn:${btn.id || canonicalKey}`;
+    btn.addEventListener("pointerdown", (e) => {
+      if (!state.running && state.loaded) startGame();
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      setMovementSource(`${sourcePrefix}:${e.pointerId}`, canonicalKey, true);
+    });
+
+    const release = (e) => {
+      setMovementSource(`${sourcePrefix}:${e.pointerId}`, canonicalKey, false);
+    };
+
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+  });
+}
+
 function startGame() {
   splashScreen.classList.add("hidden");
   canvas.style.cursor = "none";
@@ -1244,27 +1318,28 @@ canvas.addEventListener("click", () => {
 
 window.addEventListener("keydown", (e) => {
   const key = e.key.toLowerCase();
+  const movementKey = MOVEMENT_KEY_MAP[key];
   if (!state.running && state.loaded) { startGame(); return; }
   if ((key === "e" || key === "enter") && state.activeInteractable) {
     window.open(state.activeInteractable.url, "_blank");
     return;
   }
   if (key === "shift") state.keys.shift = true;
-  if (["w", "a", "s", "d"].includes(key)) {
-    state.keys[key] = true;
-    const btn = document.getElementById(`key-${key}`);
-    if (btn) btn.classList.add("active");
+  if (movementKey) {
+    e.preventDefault();
+    setMovementSource(`key:${key}`, movementKey, true);
   }
 });
 
 window.addEventListener("keyup", (e) => {
   const key = e.key.toLowerCase();
+  const movementKey = MOVEMENT_KEY_MAP[key];
   if (key === "shift") state.keys.shift = false;
-  if (["w", "a", "s", "d"].includes(key)) {
-    state.keys[key] = false;
-    const btn = document.getElementById(`key-${key}`);
-    if (btn) btn.classList.remove("active");
+  if (movementKey) {
+    e.preventDefault();
+    setMovementSource(`key:${key}`, movementKey, false);
   }
 });
 
+bindMovementButtons();
 init();
