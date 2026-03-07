@@ -282,6 +282,68 @@ function placeFootpath(x, z, rotY) {
   scene.add(fp);
 }
 
+function createWelcomeBoard() {
+  if (!trackCurve) return;
+  
+  // spawn a little far: tBoard was 0.006, change to 0.015
+  const tBoard = 0.015; 
+  const ptBoard = trackCurve.getPointAt(tBoard);
+  const tangent = trackCurve.getTangentAt(tBoard);
+  tangent.y = 0; tangent.normalize();
+  
+  const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+  const roadWidth = 140;
+  // center of the road
+  const boardPos = new THREE.Vector3().copy(ptBoard);
+  
+  const boardGroup = new THREE.Group();
+  boardGroup.position.copy(boardPos);
+  
+  // Face towards the camera (which generally faces along the track at spawn)
+  // To point it strongly towards the player looking down the track:
+  const spawnPt = trackCurve.getPointAt(0);
+  boardGroup.lookAt(spawnPt.x, 35, spawnPt.z);
+
+  const c = document.createElement("canvas");
+  c.width = 1024; c.height = 512;
+  const ctx = c.getContext("2d");
+  
+  ctx.clearRect(0, 0, c.width, c.height);
+  
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 90px 'Space Grotesk', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0,0,0,0.9)";
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 3;
+  ctx.shadowBlur = 8;
+  ctx.fillText("Hi, I'm", c.width / 2, c.height / 2 - 50);
+  ctx.font = "bold 110px 'Space Grotesk', sans-serif";
+  ctx.fillText("Ankit Dhawan", c.width / 2, c.height / 2 + 60);
+
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+
+  // Size of the text plane
+  const textWidth = 150;
+  const textHeight = textWidth * 0.5; // 2:1 ratio for 1024x512
+  const bGeo = new THREE.PlaneGeometry(textWidth, textHeight);
+  
+  // DoubleSide means it maps to both front and back
+  // Since PlaneGeometry shares the same UVs on back side, it will be naturally inverted/flipped, 
+  // exactly like a translucent hologram or floating letters!
+  const bMat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, side: THREE.DoubleSide });
+  
+  const textMesh = new THREE.Mesh(bGeo, bMat);
+  textMesh.position.y = 45; // Height of the floating text
+  
+  boardGroup.add(textMesh);
+  
+  scene.add(boardGroup);
+  // No collider so the player can drive right under/through it on the road
+}
+
 function initThreeJS() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color("#8be3f5");
@@ -311,6 +373,9 @@ function initThreeJS() {
 
   // === PLACE CIRCULAR ROAD ===
   buildCircularTrack();
+
+  // === WELCOME BOARD ===
+  createWelcomeBoard();
 
   // === PLACE BUILDINGS ===
   scatterBuildingsInside();
@@ -831,7 +896,7 @@ function updateCar(dt) {
   }
 
   carMesh.position.set(car.x, 0, car.z);
-  carMesh.rotation.y = car.yaw + Math.PI / -2; // 90° model offset to see the back
+  carMesh.rotation.y = car.yaw + Math.PI * 2; // 90° model offset to see the back
 
   // Chase Cam
   const chaseDist = 40;
