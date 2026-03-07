@@ -1,17 +1,22 @@
 [
   {
     "platform": "GitHub",
-    "url": "https://github.com/example",
+    "url": "https://github.com/ad-dhawan",
     "icon": "assets/icons/github.svg"
   },
   {
     "platform": "LinkedIn",
-    "url": "https://linkedin.com/in/example",
+    "url": "https://www.linkedin.com/in/ad-dhawan",
     "icon": "assets/icons/linkedin.svg"
   },
   {
-    "platform": "Twitter",
-    "url": "https://twitter.com/example",
-    "icon": "assets/icons/twitter.svg"
+    "platform": "Medium",
+    "url": "https://medium.com/@ankit.ad.dhawan",
+    "icon": "assets/icons/medium.svg"
+  },
+  {
+    "platform": "Instagram",
+    "url": "https://www.instagram.com/dhawan.jpeg?igsh=MTRmaXBudGZ1YTc1NQ==",
+    "icon": "assets/icons/instagram.svg"
   }
 ]

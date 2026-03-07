@@ -47,7 +47,7 @@ const state = {
   },
   billboards: [],
   interactables: [],
-  socialIconMeshes: [], // for bounce animation
+  socialIconMeshes: [], // for hanging sway animation
   colliders: [],
   clock: new THREE.Clock()
 };
@@ -342,7 +342,7 @@ function createWelcomeBoard() {
 }
 
 // ─── Social Media Icon Row ──────────────────────────────────────────────────
-// Creates hanging + bouncing icon panels on the right side of the road,
+// Creates hanging social icon panels on the right side of the road,
 // placed just after the welcome board (t ≈ 0.03 on the track).
 async function createSocialIconsRow() {
   if (!trackCurve) return;
@@ -352,7 +352,7 @@ async function createSocialIconsRow() {
   // Place icons CLOSE to spawn so they're within the fog/view range.
   // Welcome board is at t=0.015; icons go just beyond it on the right shoulder.
   const tStart = 0.018;
-  const tStep  = 0.003; // tight spacing so all 3 cluster near the board
+  const tStep  = 0.005; // enough spacing for up to 5 icons without overlap
 
   const roadHalf   = 70;  // half of roadWidth=140
   const sideOffset = roadHalf + 55; // just off the right edge of the road
@@ -397,17 +397,24 @@ async function createSocialIconsRow() {
     const rodMat = new THREE.MeshLambertMaterial({ color: 0x555555 });
     const rodGeo = new THREE.CylinderGeometry(0.7, 0.7, 26, 8);
     const rod    = new THREE.Mesh(rodGeo, rodMat);
-    rod.rotation.z = Math.PI / 2;
+    // Align rod along local Z so the hanging points are front/back.
+    rod.rotation.x = Math.PI / 2;
     rod.position.y = poleHeight;
     iconGroup.add(rod);
 
-    // ── Short chains hanging from rod to icon ────────────────────────────
+    // Hanging assembly pivot: chains + icon pieces swing from the top rod.
+    const hangingGroup = new THREE.Group();
+    // Offset away from pole so icon does not get visually occluded.
+    hangingGroup.position.set(0, poleHeight, 12);
+    iconGroup.add(hangingGroup);
+
+    // ── Short chains hanging from rod to icon (one each side on X-axis) ─
     const chainMat = new THREE.MeshLambertMaterial({ color: 0x888888 });
     const chainGeo = new THREE.CylinderGeometry(0.35, 0.35, 10, 6);
     [-10, 10].forEach(cx => {
       const ch = new THREE.Mesh(chainGeo, chainMat);
-      ch.position.set(cx, poleHeight - 8, 0);
-      iconGroup.add(ch);
+      ch.position.set(cx, -6, 0); // hang on x-axis above the panel
+      hangingGroup.add(ch);
     });
 
     // ── Icon panel ───────────────────────────────────────────────────────
@@ -417,18 +424,8 @@ async function createSocialIconsRow() {
       map: texture, transparent: true, side: THREE.DoubleSide
     });
     const panel = new THREE.Mesh(panelGeo, panelMat);
-    panel.position.y = poleHeight - 18;
-    iconGroup.add(panel);
-
-    // ── Coloured backing circle for contrast ─────────────────────────────
-    const bgColors = { github: 0x1c1c1e, linkedin: 0x0077b5, twitter: 0x1da1f2 };
-    const bgColor  = bgColors[(item.platform || '').toLowerCase()] || 0x333333;
-    const backGeo  = new THREE.CircleGeometry(iconSize / 2 + 1.5, 32);
-    const backMat  = new THREE.MeshBasicMaterial({ color: bgColor, side: THREE.DoubleSide });
-    const back     = new THREE.Mesh(backGeo, backMat);
-    back.position.y = poleHeight - 18;
-    back.position.z = -0.5; // slightly behind panel
-    iconGroup.add(back);
+    panel.position.y = -18;
+    hangingGroup.add(panel);
 
     // ── Platform label ────────────────────────────────────────────────────
     const labelTex = createSocialLabelTexture(item.platform);
@@ -437,17 +434,15 @@ async function createSocialIconsRow() {
       map: labelTex, transparent: true, side: THREE.DoubleSide, depthWrite: false
     });
     const label = new THREE.Mesh(labelGeo, labelMat);
-    label.position.y = poleHeight - 34;
-    iconGroup.add(label);
+    label.position.y = -34;
+    hangingGroup.add(label);
 
     scene.add(iconGroup);
 
-    // Store for bounce + sway animation
+    // Store for hanging sway animation (pole stays stationary).
     state.socialIconMeshes.push({
-      group:    iconGroup,
-      baseY:    0,
-      baseRotY: iconGroup.rotation.y,
-      phase:    idx * (Math.PI * 2 / 3)
+      hangingGroup,
+      phase: idx * (Math.PI * 2 / Math.max(socialData.length, 1))
     });
 
     // Register interactable (proximity 'E' to open in new tab)
@@ -460,42 +455,70 @@ async function createSocialIconsRow() {
   }
 }
 
-// Renders an SVG file as a canvas texture with a colored background circle
+// Renders an SVG icon on a coloured circle background — readable in-world.
 function loadSVGTexture(iconPath, platform) {
   return new Promise((resolve) => {
     const SIZE = 256;
     const c   = document.createElement('canvas');
     c.width = SIZE; c.height = SIZE;
     const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, SIZE, SIZE);
 
-    // Background colour per platform
-    const bgColors = {
-      github:   '#1c1c1e',
-      linkedin: '#0077b5',
-      twitter:  '#1da1f2',
+    // Platform-specific background colours
+    const bgMap = {
+      github:    '#1c1c1e',
+      linkedin:  '#0077b5',
+      medium:    '#000000',
+      instagram: '#c13584',
     };
     const key = (platform || '').toLowerCase();
-    const bg  = bgColors[key] || '#333333';
+    const bg  = bgMap[key] || '#2a2a2a';
 
-    // Draw coloured circle background
+    // Draw filled circle background so icon is always visible
     ctx.fillStyle = bg;
     ctx.beginPath();
-    ctx.arc(SIZE/2, SIZE/2, SIZE/2 - 4, 0, Math.PI*2);
+    ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Draw the SVG on top
+    // Draw SVG icon on top, white-tinted for dark backgrounds
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
-      const pad = SIZE * 0.2;
-      ctx.drawImage(img, pad, pad, SIZE - pad*2, SIZE - pad*2);
+      const pad  = SIZE * 0.18;
+      const maxW = SIZE - pad * 2;
+      const maxH = SIZE - pad * 2;
+      const imgW = img.naturalWidth  || SIZE;
+      const imgH = img.naturalHeight || SIZE;
+      const sc   = Math.min(maxW / imgW, maxH / imgH);
+      const drawW = imgW * sc;
+      const drawH = imgH * sc;
+      const dx = (SIZE - drawW) / 2;
+      const dy = (SIZE - drawH) / 2;
+      // Tint to white so dark SVG paths show on dark backgrounds
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+      // White overlay for dark-icon SVGs so they are visible
+      ctx.globalCompositeOperation = 'screen';
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.beginPath();
+      ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 4, 0, Math.PI * 2);
+      ctx.fill();
+      // Redraw SVG a second time over the white overlay
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(img, dx, dy, drawW, drawH);
+      ctx.globalCompositeOperation = 'source-over';
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.needsUpdate = true;
       resolve(tex);
     };
     img.onerror = () => {
-      // Fallback: just use the colored circle
+      // Fallback: just the coloured circle with platform initial
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `bold ${SIZE * 0.55}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((platform || '?')[0].toUpperCase(), SIZE / 2, SIZE / 2);
       const tex = new THREE.CanvasTexture(c);
       tex.colorSpace = THREE.SRGBColorSpace;
       resolve(tex);
@@ -1156,11 +1179,8 @@ function loop() {
 function animateSocialIcons() {
   const t = performance.now() / 1000;
   for (const entry of state.socialIconMeshes) {
-    // Bounce: oscillate vertically with a staggered phase, gentle amplitude
-    const bounce = Math.sin(t * 1.8 + entry.phase) * 4;
-    entry.group.position.y = entry.baseY + bounce;
-    // Slight sway rotation
-    entry.group.rotation.z = Math.sin(t * 1.0 + entry.phase) * 0.04;
+    // Hanging motion in front/back axis (not left/right).
+    entry.hangingGroup.rotation.x = Math.sin(t * 1.1 + entry.phase) * 0.08;
   }
 }
 
