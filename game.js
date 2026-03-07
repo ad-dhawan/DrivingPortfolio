@@ -42,6 +42,7 @@ const state = {
     acceleration: 120.0,
     brake: 120.0,
     turnSpeed: 1.5,
+    currentTurnSpeed: 0,
     friction: 0.98
   },
   billboards: [],
@@ -300,9 +301,10 @@ function initThreeJS() {
   dirLight.position.set(200, 300, 200);
   scene.add(dirLight);
 
-  // Ground — green grass
+  // Ground — grassy texture
   const planeGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE);
-  const planeMat = new THREE.MeshLambertMaterial({ color: "#4d9f52" });
+  const grassTex = createGrassTexture();
+  const planeMat = new THREE.MeshLambertMaterial({ map: grassTex });
   const plane = new THREE.Mesh(planeGeo, planeMat);
   plane.rotation.x = -Math.PI / 2;
   scene.add(plane);
@@ -438,6 +440,42 @@ function buildCircularTrack() {
     spawnTree(ptRight.x + (Math.random() - 0.5) * 10, ptRight.z + (Math.random() - 0.5) * 10, false);
   }
 }
+
+function createGrassTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  
+  // Base dark grass
+  ctx.fillStyle = '#3a873e'; 
+  ctx.fillRect(0, 0, 512, 512);
+  
+  // Draw some procedural grass blades / noise
+  for (let i = 0; i < 4000; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    
+    // Vary between light green, yellow-green, and darker forest green
+    const colorType = Math.random();
+    if (colorType > 0.8) ctx.fillStyle = '#56a75a'; // lighter
+    else if (colorType > 0.5) ctx.fillStyle = '#459649'; // medium-light
+    else ctx.fillStyle = '#2c7330'; // darker shadow
+    
+    // Tiny grass spots
+    const w = 2 + Math.random() * 4;
+    const h = 4 + Math.random() * 8;
+    ctx.fillRect(x, y, w, h);
+  }
+  
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  // Repeat perfectly over the giant WORLD_SIZE plane
+  tex.repeat.set(WORLD_SIZE / 200, WORLD_SIZE / 200);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 
 function createRoadTexture() {
   const c = document.createElement('canvas');
@@ -735,18 +773,30 @@ function updateCar(dt) {
   const car = state.car;
   const movingInput = state.keys.w || state.keys.s;
 
-  if (state.keys.w) car.velocity += car.acceleration * dt;
+  const boostMult = state.keys.shift ? 1.2 : 1.0;
+  const currentMaxForward = car.maxForward * boostMult;
+  const currentAcceleration = state.keys.shift ? car.acceleration * 2 : car.acceleration;
+
+  if (state.keys.w) car.velocity += currentAcceleration * dt;
   if (state.keys.s) car.velocity -= car.brake * dt;
 
   car.velocity *= Math.pow(car.friction, dt * 60);
-  car.velocity = Math.min(Math.max(car.velocity, car.maxReverse), car.maxForward);
+  
+  if (car.velocity > currentMaxForward) {
+    car.velocity = Math.max(currentMaxForward, car.velocity - 60 * dt);
+  }
+  car.velocity = Math.max(car.velocity, car.maxReverse);
   if (Math.abs(car.velocity) < 0.1) car.velocity = 0;
 
-  if (movingInput && Math.abs(car.velocity) > 0.5) {
+  let targetTurn = 0;
+  if (Math.abs(car.velocity) > 0.5) {
     const rf = car.velocity >= 0 ? 1 : -1;
-    if (state.keys.a) car.yaw += car.turnSpeed * dt * rf;
-    if (state.keys.d) car.yaw -= car.turnSpeed * dt * rf;
+    if (state.keys.a) targetTurn += car.turnSpeed * rf;
+    if (state.keys.d) targetTurn -= car.turnSpeed * rf;
   }
+  
+  car.currentTurnSpeed += (targetTurn - car.currentTurnSpeed) * 5 * dt;
+  car.yaw += car.currentTurnSpeed * dt;
 
   car.x += Math.sin(car.yaw) * car.velocity * dt;
   car.z += Math.cos(car.yaw) * car.velocity * dt;
@@ -924,6 +974,7 @@ window.addEventListener("keydown", (e) => {
     window.open(state.activeInteractable.url, "_blank");
     return;
   }
+  if (key === "shift") state.keys.shift = true;
   if (["w", "a", "s", "d"].includes(key)) {
     state.keys[key] = true;
     const btn = document.getElementById(`key-${key}`);
@@ -933,6 +984,7 @@ window.addEventListener("keydown", (e) => {
 
 window.addEventListener("keyup", (e) => {
   const key = e.key.toLowerCase();
+  if (key === "shift") state.keys.shift = false;
   if (["w", "a", "s", "d"].includes(key)) {
     state.keys[key] = false;
     const btn = document.getElementById(`key-${key}`);
