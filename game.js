@@ -63,6 +63,16 @@ const sectionConfig = {
   contact: { icon: "📬", title: "Contact", dataKey: "contact" }
 };
 
+function getPlatformBgColor(platform) {
+  const bgMap = {
+    github: '#1c1c1e',
+    linkedin: '#0077b5',
+    medium: '#000000',
+    instagram: '#c13584'
+  };
+  return bgMap[(platform || '').toLowerCase()] || '#2a2a2a';
+}
+
 // 3x3 grid layout for junctions — center is spawn
 // Each non-center junction hosts a portfolio section
 const junctionGrid = [
@@ -408,34 +418,33 @@ async function createSocialIconsRow() {
     hangingGroup.position.set(0, poleHeight, 12);
     iconGroup.add(hangingGroup);
 
-    // ── Short chains hanging from rod to icon (one each side on X-axis) ─
+    // ── Single chain hanging from rod to icon center ─────────────────────
     const chainMat = new THREE.MeshLambertMaterial({ color: 0x888888 });
     const chainGeo = new THREE.CylinderGeometry(0.35, 0.35, 10, 6);
-    [-10, 10].forEach(cx => {
-      const ch = new THREE.Mesh(chainGeo, chainMat);
-      ch.position.set(cx, -6, 0); // hang on x-axis above the panel
-      hangingGroup.add(ch);
-    });
+    const ch = new THREE.Mesh(chainGeo, chainMat);
+    ch.position.set(0, -5, 0);
+    hangingGroup.add(ch);
 
     // ── Icon panel ───────────────────────────────────────────────────────
     const panelGeo = new THREE.PlaneGeometry(iconSize, iconSize);
     const texture  = await loadSVGTexture(item.icon, item.platform);
     const panelMat = new THREE.MeshBasicMaterial({
-      map: texture, transparent: true, side: THREE.DoubleSide
+      map: texture, transparent: true, side: THREE.FrontSide
     });
     const panel = new THREE.Mesh(panelGeo, panelMat);
-    panel.position.y = -18;
+    panel.position.y = -22;
     hangingGroup.add(panel);
 
-    // ── Platform label ────────────────────────────────────────────────────
-    const labelTex = createSocialLabelTexture(item.platform);
-    const labelGeo = new THREE.PlaneGeometry(40, 12);
-    const labelMat = new THREE.MeshBasicMaterial({
-      map: labelTex, transparent: true, side: THREE.DoubleSide, depthWrite: false
+    // Back face: color-only panel so the icon is hidden from the reverse side.
+    const panelBackMat = new THREE.MeshBasicMaterial({
+      color: getPlatformBgColor(item.platform),
+      side: THREE.FrontSide
     });
-    const label = new THREE.Mesh(labelGeo, labelMat);
-    label.position.y = -34;
-    hangingGroup.add(label);
+    const panelBackGeo = new THREE.CircleGeometry(iconSize / 2, 48);
+    const panelBack = new THREE.Mesh(panelBackGeo, panelBackMat);
+    panelBack.position.y = -22;
+    panelBack.rotation.y = Math.PI;
+    hangingGroup.add(panelBack);
 
     scene.add(iconGroup);
 
@@ -464,15 +473,7 @@ function loadSVGTexture(iconPath, platform) {
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, SIZE, SIZE);
 
-    // Platform-specific background colours
-    const bgMap = {
-      github:    '#1c1c1e',
-      linkedin:  '#0077b5',
-      medium:    '#000000',
-      instagram: '#c13584',
-    };
-    const key = (platform || '').toLowerCase();
-    const bg  = bgMap[key] || '#2a2a2a';
+    const bg = getPlatformBgColor(platform);
 
     // Draw filled circle background so icon is always visible
     ctx.fillStyle = bg;
@@ -525,35 +526,6 @@ function loadSVGTexture(iconPath, platform) {
     };
     img.src = iconPath;
   });
-}
-
-function createSocialLabelTexture(platform) {
-  const c   = document.createElement('canvas');
-  c.width = 512; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, c.width, c.height);
-  ctx.fillStyle = 'rgba(0,0,0,0.6)';
-  const r = 20;
-  ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(c.width - r, 0);
-  ctx.arcTo(c.width, 0, c.width, r, r);
-  ctx.lineTo(c.width, c.height - r);
-  ctx.arcTo(c.width, c.height, c.width - r, c.height, r);
-  ctx.lineTo(r, c.height);
-  ctx.arcTo(0, c.height, 0, c.height - r, r);
-  ctx.lineTo(0, r);
-  ctx.arcTo(0, 0, r, 0, r);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle   = '#ffffff';
-  ctx.font        = "bold 72px 'Space Grotesk', sans-serif";
-  ctx.textAlign   = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(platform, c.width / 2, c.height / 2);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 function initThreeJS() {
@@ -730,7 +702,7 @@ function buildCircularTrack() {
 
   // Place footpaths along the edges
   const trackLength = trackCurve.getLength();
-  const fpStep = 160;
+  const fpStep = 90;
   const fpCount = Math.floor(trackLength / fpStep);
 
   for (let i = 0; i < fpCount; i++) {
@@ -743,6 +715,8 @@ function buildCircularTrack() {
     placeFootpathAlongEdge(pt, tangent, side, 1, roadWidth);
     placeFootpathAlongEdge(pt, tangent, side, -1, roadWidth);
   }
+
+  addTrackSideBarriers(roadWidth);
 }
 
 function createGrassTexture() {
@@ -821,7 +795,33 @@ function placeFootpathAlongEdge(pt, tangent, side, sideMult, roadWidth) {
   scene.add(fp);
 
   // Provide physical collision volume to the path piece
-  state.colliders.push({ x: fp.position.x, z: fp.position.z, radius: 24 });
+  state.colliders.push({ x: fp.position.x, z: fp.position.z, radius: 28 });
+}
+
+function addTrackSideBarriers(roadWidth) {
+  if (!trackCurve) return;
+
+  // Dense, overlapping colliders along both sides act as continuous no-cross walls.
+  const barrierSpacing = 26;
+  const barrierRadius = 14;
+  const barrierOffset = (roadWidth / 2) + 12;
+  const trackLength = trackCurve.getLength();
+  const count = Math.max(1, Math.floor(trackLength / barrierSpacing));
+
+  for (let i = 0; i < count; i++) {
+    const t = i / count;
+    const pt = trackCurve.getPointAt(t);
+    const tangent = trackCurve.getTangentAt(t);
+    tangent.y = 0;
+    tangent.normalize();
+    const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+
+    const left = new THREE.Vector3().copy(pt).addScaledVector(side, barrierOffset);
+    const right = new THREE.Vector3().copy(pt).addScaledVector(side, -barrierOffset);
+
+    state.colliders.push({ x: left.x, z: left.z, radius: barrierRadius });
+    state.colliders.push({ x: right.x, z: right.z, radius: barrierRadius });
+  }
 }
 
 function placeBuildingsBetweenJunctions(S) {
@@ -1180,7 +1180,7 @@ function animateSocialIcons() {
   const t = performance.now() / 1000;
   for (const entry of state.socialIconMeshes) {
     // Hanging motion in front/back axis (not left/right).
-    entry.hangingGroup.rotation.x = Math.sin(t * 1.1 + entry.phase) * 0.08;
+    entry.hangingGroup.rotation.x = Math.sin(t * 2.2 + entry.phase) * 0.08;
   }
 }
 
