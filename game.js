@@ -91,6 +91,10 @@ async function loadAssets() {
   // Load footpath GLB
   showLoading("Loading footpath...");
   models.footpath = await loadModel("assets/models/footpaths/footpath.glb");
+
+  showLoading("Loading trees...");
+  const tree4 = await loadModel("assets/models/trees/tree-4.glb");
+  if (tree4) models.trees.push(tree4);
 }
 
 async function loadJSON(file) {
@@ -226,7 +230,7 @@ function configureHUDFromProfile() {
   splashTagline.textContent = profile.tagline;
 }
 
-function spawnTree(x, z) {
+function spawnTree(x, z, withCollider = true) {
   if (models.trees.length === 0) return;
   const src = models.trees[Math.floor(Math.random() * models.trees.length)];
   const t = src.clone();
@@ -236,7 +240,10 @@ function spawnTree(x, z) {
   t.position.set(x, 0, z);
   t.rotation.y = Math.random() * Math.PI * 2;
   scene.add(t);
-  state.colliders.push({ x, z, radius: 4 * s });
+  
+  if (withCollider) {
+    state.colliders.push({ x, z, radius: 4 * s });
+  }
 }
 
 function spawnBuilding(x, z, rotY) {
@@ -398,6 +405,28 @@ function buildCircularTrack() {
     
     placeFootpathAlongEdge(pt, tangent, side, 1, roadWidth);
     placeFootpathAlongEdge(pt, tangent, side, -1, roadWidth);
+  }
+
+  // Place trees along the edges at small gaps
+  const treeStep = 180; // Larger optimized gaps to prevent WebGL crashing
+  const treeCount = Math.floor(trackLength / treeStep);
+
+  for (let i = 0; i < treeCount; i++) {
+    const t = i / treeCount;
+    const pt = trackCurve.getPointAt(t);
+    const tangent = trackCurve.getTangentAt(t);
+    tangent.y = 0; tangent.normalize();
+    const side = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
+    
+    // Offset behind the footpaths (roadWidth / 2 + 14 is footpath)
+    const offset = (roadWidth / 2) + 40 + Math.random() * 20;
+    
+    const ptLeft = new THREE.Vector3().copy(pt).addScaledVector(side, offset);
+    const ptRight = new THREE.Vector3().copy(pt).addScaledVector(side, -offset);
+    
+    // Add some random variation, bypass adding collision bodies to side trees (footpaths block cars anyway)
+    spawnTree(ptLeft.x + (Math.random() - 0.5) * 10, ptLeft.z + (Math.random() - 0.5) * 10, false);
+    spawnTree(ptRight.x + (Math.random() - 0.5) * 10, ptRight.z + (Math.random() - 0.5) * 10, false);
   }
 }
 
@@ -617,7 +646,7 @@ function scatterTrees(S) {
   // Road corridors run along x = n*S and z = n*S with ~80 unit width
   const roadHalf = 60; // stay clear of roads
 
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 50; i++) {
     const tx = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
     const tz = (Math.random() - 0.5) * WORLD_SIZE * 0.85;
 
