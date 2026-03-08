@@ -1,67 +1,28 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Driving Portfolio Simulator</title>
+  <title>Physics Playground</title>
+  
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&display=swap"
-    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet" />
+  
   <link rel="stylesheet" href="style.css" />
-  <!-- Three.js CDN -->
+  
+  <!-- Three.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
 </head>
-
 <body>
-  <canvas id="game-canvas" aria-label="Driving simulator world"></canvas>
-
-  <div id="hud" class="hud">
-
-    <div id="proximity-alert" class="hud-top-right panel hidden">
-      Press <kbd>E</kbd> or <kbd>Enter</kbd> to explore
-    </div>
-
-    <div class="hud-bottom-left controls-hint">
-      <div class="wasd-container">
-        <div class="w-row">
-          <button class="key-btn" id="key-w" data-move-key="w" aria-label="Move forward">W</button>
-        </div>
-        <div class="asd-row">
-          <button class="key-btn" id="key-a" data-move-key="a" aria-label="Turn left">A</button>
-          <button class="key-btn" id="key-s" data-move-key="s" aria-label="Move backward">S</button>
-          <button class="key-btn" id="key-d" data-move-key="d" aria-label="Turn right">D</button>
-        </div>
-        <div class="asd-row">
-        </div>
-      </div>
-    </div>
-
-    <div class="hud-bottom-right minimap-wrap">
-      <canvas id="minimap" width="350" height="350" aria-label="Minimap"></canvas>
-    </div>
+  <div id="instructions">
+    <h1>Driving Area</h1>
+    <p>Use <b>W A S D</b> or <b>Arrows</b> to drive</p>
+    <p>Use <b>Space</b> to brake</p>
   </div>
-
-  <div id="loading-screen" class="overlay-screen">
-    <div class="overlay-card">
-      <h1>Loading World...</h1>
-      <p id="loading-status">Fetching portfolio data</p>
-    </div>
-  </div>
-
-  <div id="splash-screen" class="overlay-screen hidden">
-    <div class="overlay-card">
-      <h1 id="splash-name">Driver Portfolio</h1>
-      <p id="splash-tagline">Press any key to start your drive</p>
-      <p class="blink">Press any key</p>
-    </div>
-  </div>
-
-  <script src="game.js"></script>
+  
+  <canvas id="game-canvas" aria-label="Game canvas"></canvas>
+  <script type="module" src="game.js"></script>
 </body>
-
 </html>
